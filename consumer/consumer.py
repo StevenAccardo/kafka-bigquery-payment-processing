@@ -1,10 +1,26 @@
 import os
 import json
+import threading
+from http.server import HTTPServer, BaseHTTPRequestHandler
 from dotenv import load_dotenv
 load_dotenv()
 
 from confluent_kafka import Consumer
 from bigquery_writer import write_to_bigquery
+
+
+class HealthHandler(BaseHTTPRequestHandler):
+  def do_GET(self):
+    self.send_response(200)
+    self.end_headers()
+    self.wfile.write(b'ok')
+  def log_message(self, format, *args):
+    pass
+
+def start_health_server():
+  server = HTTPServer(('0.0.0.0', 8080), HealthHandler)
+  print('Health server endpoint ready...')
+  server.serve_forever()
 
 def get_consumer() -> Consumer:
   return Consumer({
@@ -18,6 +34,8 @@ def get_consumer() -> Consumer:
   })
   
 def run():
+  threading.Thread(target=start_health_server, daemon=True).start()
+  
   consumer = get_consumer()
   consumer.subscribe(['payments.initiated', 'payments.status'])
   print('Consumer running -waiting for events...')
